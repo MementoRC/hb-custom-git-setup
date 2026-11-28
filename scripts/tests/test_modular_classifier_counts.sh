@@ -34,20 +34,24 @@ check() {
 declare -A populated=(
     ["style-only-region"]=0 ["modular-owned"]=2 ["ci-base-subset"]=54
     ["generated-file"]=1 ["format-only"]=0 ["modular-subset"]=0
+    ["add-add-union"]=3
 )
-check "populated: sorted, zeros kept, total" populated "modular-merge classifier: ci-base-subset=54
+check "populated: sorted, zeros kept, total" populated "modular-merge classifier: add-add-union=3
+modular-merge classifier: ci-base-subset=54
 modular-merge classifier: format-only=0
 modular-merge classifier: generated-file=1
 modular-merge classifier: modular-owned=2
 modular-merge classifier: modular-subset=0
 modular-merge classifier: style-only-region=0
-modular-merge classifier total=57"
+modular-merge classifier total=60"
 
 declare -A all_zero=(
     ["format-only"]=0 ["ci-base-subset"]=0 ["modular-subset"]=0
     ["modular-owned"]=0 ["style-only-region"]=0 ["generated-file"]=0
+    ["add-add-union"]=0
 )
-check "all zero: every classifier listed, total=0" all_zero "modular-merge classifier: ci-base-subset=0
+check "all zero: every classifier listed, total=0" all_zero "modular-merge classifier: add-add-union=0
+modular-merge classifier: ci-base-subset=0
 modular-merge classifier: format-only=0
 modular-merge classifier: generated-file=0
 modular-merge classifier: modular-owned=0

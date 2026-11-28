@@ -2228,6 +2228,88 @@ resolve_conflict_regions_ours() {
     return 1
 }
 
+# True (rc 0) when every conflict hunk of a .py file is a PURE add/add: the
+# diff3 base section is empty, both sides add text, and no line is added by
+# both sides. Requires stages :1:/:2:/:3:, a union result that parses as
+# Python, and no NEW ruff F821/F811 versus the :2 blob.
+conflict_is_pure_add_add() {
+    local file="$1" ruff_cmd py_cmd d mrc old new rc=1
+
+    case "$file" in
+        *.py) ;;
+        *) return 1 ;;
+    esac
+
+    if command -v ruff >/dev/null 2>&1; then
+        ruff_cmd="ruff"
+    elif command -v pixi >/dev/null 2>&1; then
+        ruff_cmd="pixi run -e ci ruff"
+    else
+        return 1
+    fi
+    $ruff_cmd --version >/dev/null 2>&1 || return 1
+
+    if command -v python3 >/dev/null 2>&1; then
+        py_cmd="python3"
+    elif command -v pixi >/dev/null 2>&1; then
+        py_cmd="pixi run -e ci python"
+    else
+        return 1
+    fi
+
+    d=$(mktemp -d) || return 1
+
+    if git show ":1:$file" > "$d/base.py" 2>/dev/null &&
+       git show ":2:$file" > "$d/ours.py" 2>/dev/null &&
+       git show ":3:$file" > "$d/theirs.py" 2>/dev/null; then
+        # Exit status is the conflict count; >=127 means a real error.
+        git merge-file -p --diff3 -L ours -L base -L theirs \
+            "$d/ours.py" "$d/base.py" "$d/theirs.py" > "$d/diff3.out" 2>/dev/null
+        mrc=$?
+        if [ "$mrc" -ge 1 ] && [ "$mrc" -lt 127 ] &&
+           awk '
+               /^<<<<<<< ours$/ { if (st != 0) bad = 1; st = 1; nh++; no = 0; nt = 0; delete seen; next }
+               /^\|\|\|\|\|\|\| base$/ { if (st != 1) bad = 1; st = 2; next }
+               /^=======$/ { if (st != 2) bad = 1; st = 3; next }
+               /^>>>>>>> theirs$/ { if (st != 3) bad = 1; if (no == 0 || nt == 0) bad = 1; st = 0; next }
+               {
+                   if (st == 1) { no++; seen[$0] = 1 }
+                   else if (st == 2) { bad = 1 }
+                   else if (st == 3) { nt++; if ($0 in seen) bad = 1 }
+               }
+               END { if (bad || st != 0 || nh == 0) exit 1 }
+           ' "$d/diff3.out" &&
+           git merge-file -p --union "$d/ours.py" "$d/base.py" "$d/theirs.py" > "$d/union.py" 2>/dev/null &&
+           $py_cmd -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' "$d/union.py" >/dev/null 2>&1 &&
+           old=$(_modular_f_diagnostics "$ruff_cmd" "$d/ours.py") &&
+           new=$(_modular_f_diagnostics "$ruff_cmd" "$d/union.py") &&
+           [ -z "$(LC_ALL=C comm -13 <(printf '%s\n' "$old") <(printf '%s\n' "$new"))" ]; then
+            rc=0
+        fi
+    fi
+
+    rm -rf "$d"
+    return $rc
+}
+
+# Rewrite the conflicted working-tree file with the union merge: both sides'
+# additions, ours (modular) first.
+resolve_pure_add_add_union() {
+    local file="$1" d
+    d=$(mktemp -d) || return 1
+    if git show ":1:$file" > "$d/base" 2>/dev/null &&
+       git show ":2:$file" > "$d/ours" 2>/dev/null &&
+       git show ":3:$file" > "$d/theirs" 2>/dev/null &&
+       git merge-file -p --union "$d/ours" "$d/base" "$d/theirs" > "$d/out" 2>/dev/null &&
+       [ -s "$d/out" ] &&
+       cat "$d/out" > "$file"; then
+        rm -rf "$d"
+        return 0
+    fi
+    rm -rf "$d"
+    return 1
+}
+
 ###############################################################################
 # Would taking the branch's side of this conflict revert content that
 # origin/development CURRENTLY has?
@@ -2393,6 +2475,7 @@ classify_and_resolve_modular_conflicts() {
         ["format-only"]=0 ["ci-base-subset"]=0 ["modular-subset"]=0
         ["modular-owned"]=0 ["style-only-region"]=0 ["generated-file"]=0
         ["upstream-provenance"]=0 ["import-only-region"]=0
+        ["add-add-union"]=0
     )
     MCR_RESOLVED_BY=()
 
@@ -2425,6 +2508,9 @@ classify_and_resolve_modular_conflicts() {
                 elif conflict_import_regions_ours "$file"; then
                     format_only+=("$file")
                     resolve_side+=("import_regions")
+                elif conflict_is_pure_add_add "$file"; then
+                    format_only+=("$file")
+                    resolve_side+=("add_add_union")
                 else
                     logical_conflicts+=("$file")
                 fi ;;
@@ -2474,6 +2560,13 @@ classify_and_resolve_modular_conflicts() {
             }
             log_detail "  import-only regions $f: kept modular's import blocks, git's merge elsewhere (ruff: no new F821/F811)"
             name="import-only-region"
+        elif [ "${resolve_side[$i]}" = "add_add_union" ]; then
+            resolve_pure_add_add_union "$f" || {
+                log_error "Failed to write add/add union resolution for $f"
+                return 1
+            }
+            log_detail "  add-add-union $f: kept both sides' pure additions, modular first (ruff: no new F821/F811)"
+            name="add-add-union"
         else
             git checkout --theirs "$f" 2>/dev/null
             name="format-only"
@@ -2496,6 +2589,7 @@ sync_modular_branch() {
         ["format-only"]=0 ["ci-base-subset"]=0 ["modular-subset"]=0
         ["modular-owned"]=0 ["style-only-region"]=0 ["generated-file"]=0
         ["upstream-provenance"]=0 ["import-only-region"]=0
+        ["add-add-union"]=0
     )
     # Placeholder until a merge outcome is known; left as-is on every failure path.
     printf 'modular-merge classifier total=0 (no conflict resolution completed)\n' \
@@ -2552,7 +2646,7 @@ sync_modular_branch() {
                     git merge --abort >& /dev/null
                     return 1
                 }
-                log_operation "Merged $base_branch (${MCR_COUNTS[format-only]} format-only conflicts resolved, ${MCR_COUNTS[ci-base-subset]} ci-base-subset conflicts resolved (kept modular), ${MCR_COUNTS[modular-subset]} modular-subset conflicts resolved (kept ci-base), ${MCR_COUNTS[modular-owned]} modular-owned conflicts resolved (kept modular), ${MCR_COUNTS[style-only-region]} style-only-region conflicts resolved (took ci-base regions), ${MCR_COUNTS[generated-file]} generated-file conflicts resolved (took ci-base), ${MCR_COUNTS[upstream-provenance]} upstream-provenance conflicts resolved (took ci-base), ${MCR_COUNTS[import-only-region]} import-only-region conflicts resolved (kept modular regions))"
+                log_operation "Merged $base_branch (${MCR_COUNTS[format-only]} format-only conflicts resolved, ${MCR_COUNTS[ci-base-subset]} ci-base-subset conflicts resolved (kept modular), ${MCR_COUNTS[modular-subset]} modular-subset conflicts resolved (kept ci-base), ${MCR_COUNTS[modular-owned]} modular-owned conflicts resolved (kept modular), ${MCR_COUNTS[style-only-region]} style-only-region conflicts resolved (took ci-base regions), ${MCR_COUNTS[generated-file]} generated-file conflicts resolved (took ci-base), ${MCR_COUNTS[upstream-provenance]} upstream-provenance conflicts resolved (took ci-base), ${MCR_COUNTS[import-only-region]} import-only-region conflicts resolved (kept modular regions), ${MCR_COUNTS[add-add-union]} add-add-union conflicts resolved (kept both sides))"
                 MODULAR_CLASSIFIER_COUNTS["format-only"]=${MCR_COUNTS[format-only]}
                 MODULAR_CLASSIFIER_COUNTS["ci-base-subset"]=${MCR_COUNTS[ci-base-subset]}
                 MODULAR_CLASSIFIER_COUNTS["modular-subset"]=${MCR_COUNTS[modular-subset]}
@@ -2561,6 +2655,7 @@ sync_modular_branch() {
                 MODULAR_CLASSIFIER_COUNTS["generated-file"]=${MCR_COUNTS[generated-file]}
                 MODULAR_CLASSIFIER_COUNTS["upstream-provenance"]=${MCR_COUNTS[upstream-provenance]}
                 MODULAR_CLASSIFIER_COUNTS["import-only-region"]=${MCR_COUNTS[import-only-region]}
+                MODULAR_CLASSIFIER_COUNTS["add-add-union"]=${MCR_COUNTS[add-add-union]}
                 record_modular_classifier_counts
             fi
         fi

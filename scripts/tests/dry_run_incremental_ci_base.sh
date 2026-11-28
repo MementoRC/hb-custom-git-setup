@@ -74,7 +74,8 @@ for fn in is_logical_conflict_path is_ci_base_owned_path merge_development_incre
           conflict_ci_base_is_subset conflict_modular_is_subset \
           conflict_regions_variant conflict_regions_style_only \
           conflict_modular_loss_is_upstream_provenance \
-          conflict_regions_import_only _modular_f_diagnostics conflict_import_regions_ours; do
+          conflict_regions_import_only _modular_f_diagnostics conflict_import_regions_ours \
+          conflict_is_pure_add_add; do
     load_fn "$SCRIPT" "$fn"
 done
 
@@ -249,6 +250,8 @@ else
             name="upstream-provenance"
         elif conflict_import_regions_ours "$file"; then
             name="import-only-region"
+        elif conflict_is_pure_add_add "$file"; then
+            name="add-add-union"
         fi
         if [ -n "$name" ]; then
             classifier_count=$((classifier_count + 1))
