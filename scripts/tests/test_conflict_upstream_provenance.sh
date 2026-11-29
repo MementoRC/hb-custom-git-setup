@@ -55,6 +55,11 @@ if git -C "$HB" rev-parse --verify --quiet origin/modular >/dev/null \
    && git -C "$HB" rev-parse --verify --quiet origin/ci-base >/dev/null \
    && git -C "$HB" rev-parse --verify --quiet origin/development >/dev/null; then
     MB="$(git -C "$HB" merge-base origin/modular origin/ci-base)"
+    if ! git -C "$HB" merge-tree --write-tree --name-only origin/modular origin/ci-base 2>/dev/null \
+         | grep -qxF "$F"; then
+        echo "SKIP real refs: derive test_derive_exchange.py (no conflict between current refs)"
+        exit $fail
+    fi
     ( cd "$HB" || exit 9
       conflict_modular_loss_is_upstream_provenance "$F" "origin/modular:$F" "origin/ci-base:$F" "$MB:$F"
       rc=$?

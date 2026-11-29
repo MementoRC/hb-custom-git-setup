@@ -2396,6 +2396,7 @@ conflict_modular_loss_is_upstream_provenance() {
 
     MODULAR_LOSS_COUNT=0
     MODULAR_UNIQUE_COUNT=0
+    MODULAR_UNIQUE_LINES=""
 
     ours="$(git show "$ours_spec" 2>/dev/null)" || return 1
     theirs="$(git show "$theirs_spec" 2>/dev/null)" || return 1
