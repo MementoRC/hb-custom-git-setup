@@ -659,6 +659,15 @@ target_branches:
         permanent: false
         disable_when_in_development: true
 
+      - name: _for_bleed/progressive-executor-trading-v2
+        enabled: true
+        base: modular
+        tier: feature
+        description: "ProgressiveExecutor feature v2 - depends on executor_base & controller interfaces. 2026-07-05: merged executor-mixins in (provides strategy_v2/utils/trailing_stop_manager.py) so standalone CI collects; declared parent executor-mixins."
+        permanent: false
+        disable_when_in_development: true
+        interface_monitor: true
+
   bleeding-edge:
     # _for_bleed/* branches: feature/infrastructure work merged into bleeding-edge
     # Listed below in tier order (infrastructure first, feature second).
@@ -699,15 +708,6 @@ target_branches:
 
       # _for_bleed/expand-subpackage-compat-check: PROMOTED to ci-base (2026-06-11)
       # ci/check_subpackage_compat.py and install-subpackages (all 14) now owned by ci-base.
-
-      - name: _for_bleed/progressive-executor-trading-v2
-        enabled: true
-        base: ci-base
-        tier: feature
-        description: "ProgressiveExecutor feature v2 - depends on executor_base & controller interfaces. 2026-07-05: merged executor-mixins in (provides strategy_v2/utils/trailing_stop_manager.py) so standalone CI collects; declared parent executor-mixins."
-        permanent: false
-        disable_when_in_development: true
-        interface_monitor: true
 
       # _for_bleed/test-fixes: CONSOLIDATED into ci-and-testing (2026-04-16)
 
