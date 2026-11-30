@@ -404,6 +404,13 @@ target_branches:
         permanent: false
         disable_when_in_development: true
 
+      - name: _for_ci/fix-xemm-slippage-buffer-test
+        enabled: true
+        tier: infrastructure
+        description: "Test-fixture fix: XEMM test_price_and_size_limit_calculation_with_slippage_buffer omits conversion_rate_mode, falls back to oracle with no ETH-WETH rate -> TypeError. Seeds fixed 1.0/1.0 rate like setUp. Class T (upstream-lag): retire once fixed in development."
+        permanent: false
+        disable_when_in_development: true
+
   modular:
     # Passthrough layer between ci-base and bleeding-edge.
     # During each rebuild the script fast-forwards modular to the ci-base tip, then pushes.
