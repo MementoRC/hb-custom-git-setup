@@ -666,6 +666,14 @@ target_branches:
         permanent: false
         disable_when_in_development: true
 
+      - name: _for_bleed/wire-market-recorder
+        enabled: true
+        base: modular
+        tier: infrastructure
+        description: "hb-market-recorder submodule gitlink only; install/compat/import-linter after first feat release (hummingbot#87)"
+        permanent: false
+        disable_when_in_development: true
+
       - name: _for_bleed/progressive-executor-trading-v2
         enabled: true
         base: modular
@@ -980,6 +988,7 @@ subpackage_tracking:
   logger: development
   market-connector: development
   market-data: development
+  market-recorder: development
   market-simulator: development
   order-book: development
   rate-limit: development
