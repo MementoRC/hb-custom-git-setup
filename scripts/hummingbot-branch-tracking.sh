@@ -4154,10 +4154,11 @@ run_tests() {
     local pytest_log="${LOG_PATH}/pytest_branch_${target_branch//\//_}_${timestamp}.log"
     local test_list_file="${LOG_PATH}/testlist_branch_${target_branch//\//_}_${timestamp}.txt"
 
-    # Selector availability check (graceful degradation)
+    # Selector availability check. A gate that cannot run must never read as a pass:
+    # return 3 (NOT RUN), which every caller treats as non-zero (failure).
     if ! command -v python3 >/dev/null 2>&1 || [ ! -f "$selector_script" ]; then
-        log_step "Tests skipped: python3 or selector script not available"
-        return 0
+        log_result false "Tests NOT RUN: python3 or selector script missing ($selector_script) - gate cannot pass"
+        return 3
     fi
 
     mkdir -p "$(dirname "$selector_state")"
@@ -5639,8 +5640,12 @@ main() {
               else
                   log_warning "overlay: skipping extension build — no pixi config in tree (infra branch did not land)"
               fi
-              if run_tests "overlay"; then
+              local _overlay_rc=0
+              run_tests "overlay" || _overlay_rc=$?
+              if [ "$_overlay_rc" -eq 0 ]; then
                   log_result true "overlay tests: pass (report-only — overlay is never pushed)"
+              elif [ "$_overlay_rc" -eq 3 ]; then
+                  log_result false "overlay tests: NOT RUN (selector missing; report-only — not pushed, run NOT aborted)"
               else
                   log_result false "overlay tests: FAIL (report-only — not pushed, run NOT aborted)"
               fi
