@@ -924,6 +924,14 @@ target_branches:
         disable_when_in_development: false
         parent: _for_overlay/liquidations-feed-port
 
+      - name: _for_overlay/remote-iface-port
+        enabled: true
+        tier: feature
+        description: "Narrow remote-iface port (hb-remote-iface#74): hummingbot.remote_iface.mqtt MQTTGateway + ETopicPublisher resolve to remote_iface.hb_compat; legacy classes kept as _Legacy*, other mqtt names and remote_iface.messages stay upstream until hb-remote-iface#65; contract test"
+        permanent: true
+        disable_when_in_development: false
+        parent: _for_overlay/contracts-harness
+
       - name: _for_overlay/connector-utils-port
         enabled: true
         tier: feature
