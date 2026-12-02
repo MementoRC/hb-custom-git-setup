@@ -4287,6 +4287,121 @@ run_tests() {
 ###############################################################################
 # Branch Sync
 ###############################################################################
+# resolve_overlay_infra_pyproject_deps <target> <branch>
+# D3 classifier. Narrow auto-resolver for a merge IN PROGRESS of
+# _for_overlay/infra into the overlay tier. Infra deliberately replaces the
+# PyPI `[project] dependencies = [...]` list with comment lines (pixi/conda own
+# the runtime deps), so every upstream edit of that list conflicts. Resolves
+# (to infra's side) iff pyproject.toml is the ONLY unmerged path and EVERY
+# conflict hunk lies inside the [project] dependencies array region; the result
+# must have no markers and parse as TOML. Returns 0 when resolved AND committed,
+# 1 otherwise (merge state untouched on every path before the commit, so the
+# caller's normal abort/failure handling applies).
+resolve_overlay_infra_pyproject_deps() {
+    local target="$1" branch="$2" unmerged
+    [ "$target" = "overlay" ] && [ "$branch" = "_for_overlay/infra" ] || return 1
+    [ -f "$(git rev-parse --git-dir)/MERGE_HEAD" ] || return 1
+    unmerged="$(git diff --name-only --diff-filter=U 2>/dev/null)"
+    [ "$unmerged" = "pyproject.toml" ] || return 1
+
+    local out
+    out="$(python3 - pyproject.toml <<'PY'
+import re
+import sys
+import tomllib
+
+path = sys.argv[1]
+lines = open(path, encoding="utf-8").read().split("\n")
+table = None
+in_deps = False
+resolved = []
+hunks = 0
+i = 0
+
+
+def track(line):
+    global table, in_deps
+    s = line.strip()
+    if in_deps:
+        if s.startswith("]"):
+            in_deps = False
+        return
+    if re.match(r"^\[[^\[]", line):
+        table = s
+    elif table == "[project]" and re.match(r"^dependencies\s*=\s*\[", line):
+        in_deps = not re.search(r"\]\s*(#.*)?$", line)
+
+
+def bad(msg):
+    print("NO: " + msg)
+    sys.exit(1)
+
+
+while i < len(lines):
+    line = lines[i]
+    if not line.startswith("<<<<<<< "):
+        if line.startswith(("=======", ">>>>>>> ", "||||||| ")):
+            bad("stray marker")
+        track(line)
+        resolved.append(line)
+        i += 1
+        continue
+    ours, theirs, base = [], [], []
+    cur = ours
+    i += 1
+    while i < len(lines) and not lines[i].startswith(">>>>>>> "):
+        if lines[i].startswith("||||||| "):
+            cur = base
+        elif lines[i] == "=======":
+            cur = theirs
+        else:
+            cur.append(lines[i])
+        i += 1
+    if i >= len(lines):
+        bad("unterminated hunk")
+    i += 1
+    hunks += 1
+    starts_deps = table == "[project]" and any(
+        re.match(r"^dependencies\s*=\s*\[", ln) for ln in ours
+    )
+    if not (table == "[project]" and (in_deps or starts_deps)):
+        bad("hunk %d not in [project] dependencies" % hunks)
+    for ln in ours + theirs:
+        if re.match(r"^\[", ln):
+            bad("table header inside hunk %d" % hunks)
+    for ln in ours + theirs:
+        m = re.match(r"^([A-Za-z0-9_.-]+)\s*=", ln)
+        if m and m.group(1) != "dependencies":
+            bad("non-dependencies key %s in hunk %d" % (m.group(1), hunks))
+    for ln in theirs:
+        track(ln)
+        resolved.append(ln)
+
+if hunks == 0:
+    bad("no conflict hunks")
+text = "\n".join(resolved)
+if re.search(r"^(<<<<<<< |=======$|>>>>>>> |\|\|\|\|\|\|\| )", text, re.M):
+    bad("markers remain")
+try:
+    tomllib.loads(text)
+except tomllib.TOMLDecodeError as exc:
+    bad("TOML parse failed: %s" % exc)
+open(path, "w", encoding="utf-8").write(text)
+print("OK %d" % hunks)
+PY
+)" || {
+        log_operation "overlay infra pyproject classifier: not applicable (${out:-python error})"
+        return 1
+    }
+    git add pyproject.toml || return 1
+    if git -c commit.gpgsign=false commit --no-verify -m "Auto-merge $branch into $target" >/dev/null 2>&1; then
+        log_operation "AUTO-RESOLVED overlay infra pyproject deps hunk (D3) (${out#OK } hunk(s) -> infra side)"
+        return 0
+    fi
+    log_error "overlay infra pyproject classifier: commit failed after resolution"
+    return 1
+}
+
 sync_branch() {
     local target="$1"
     local branch="$2"
@@ -4374,6 +4489,10 @@ sync_branch() {
         if git -c commit.gpgsign=false merge --no-ff "$ref" -m "Auto-merge $branch into $target" > "$merge_log" 2>&1; then
             merge_ok=true
         fi
+    fi
+    # D3: overlay infra pyproject [project].dependencies-only conflict.
+    if [ "$merge_ok" != true ] && resolve_overlay_infra_pyproject_deps "$target" "$branch"; then
+        merge_ok=true
     fi
     if [ "$merge_ok" = true ]; then
         log_operation "Handle new files"
