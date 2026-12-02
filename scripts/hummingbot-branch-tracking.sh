@@ -3304,6 +3304,12 @@ bump_tracked_subpackages() {
             continue
         fi
 
+        if ! git rev-parse --verify -q "HEAD:$sub" >/dev/null 2>&1 \
+            || [ -z "$(git config -f .gitmodules --get "submodule.$sub.path" 2>/dev/null)" ]; then
+            log_warning "auto-track: skip $sub on ${1:-modular}: not a registered submodule on this tier"
+            continue
+        fi
+
         if ! git -C "$sub" fetch --quiet origin "$branch"; then
             log_warning "auto-track: fetch origin/$branch failed for $name, keeping static pin"
             continue
