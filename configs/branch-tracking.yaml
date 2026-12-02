@@ -932,6 +932,14 @@ target_branches:
         disable_when_in_development: false
         parent: _for_overlay/contracts-harness
 
+      - name: _for_overlay/candles-feed-port
+        enabled: true
+        tier: feature
+        description: "candles-feed parent port (plan #74, Recipe 1): bumps sub-packages/candles-feed to 4a61641 (hb-candles-feed#208 hb_compat parity, v3.3.0) and shims hummingbot.data_feed.candles_feed (candles_base/candles_factory/data_types + CandlesFactory/CandlesConfig/HistoricalCandlesConfig/CandlesBase/UnsupportedConnectorException) to candles_feed.hb_compat via sys.modules; per-exchange *_candles stay upstream; contract test + retargeted throttler contract."
+        permanent: true
+        disable_when_in_development: false
+        parent: _for_overlay/contracts-harness
+
       - name: _for_overlay/connector-utils-port
         enabled: true
         tier: feature
