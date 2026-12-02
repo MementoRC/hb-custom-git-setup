@@ -940,6 +940,14 @@ target_branches:
         disable_when_in_development: false
         parent: _for_overlay/contracts-harness
 
+      - name: _for_overlay/market-data-port
+        enabled: true
+        tier: feature
+        description: "market-data narrow port (plan #74): bumps sub-packages/market-data to fb9b84b (hb-market-data#73 MarketSnapshot, Recipe 1); MarketDataProvider stays the L3 composer and routes get_price_by_type/get_order_book_snapshot through LiveMarketData via data_feed/market_snapshot_adapter.py (public (df, df) return kept); contract test."
+        permanent: true
+        disable_when_in_development: false
+        parent: _for_overlay/contracts-harness
+
       - name: _for_overlay/connector-utils-port
         enabled: true
         tier: feature
