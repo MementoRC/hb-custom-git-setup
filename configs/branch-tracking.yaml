@@ -309,13 +309,6 @@ target_branches:
         permanent: false
         disable_when_in_development: false
 
-      - name: _for_ci/fix-injective-delegated-order-timing
-        enabled: true
-        tier: infrastructure
-        description: "Fix flaky test_create_order_fails_when_trading_rule_error_and_raises_failure_event (injective_v2 delegated-account): the 1s asyncio.wait_for(request_sent_event.wait()) times out under the full-suite (1499s) modular gate with CPU contention, blocking the push chain (1 failed/6124 passed). Passes in isolation (10s) + whole-file (49/49). Bumped timeout 1->10 to match the identical request_sent_event wait already at timeout=10 in the same file. Clean off development (no ci-base ancestry) so disable_when_in_development fires correctly. Same class as mexc-user-stream-test-timing / xrpl-proactive-ping-test-timing. Commit b6b2b004, GPG-signed. Added 2026-07-07."
-        permanent: false
-        disable_when_in_development: true
-
       - name: _for_ci/lambdaplex-snapshot-test-timeout
         enabled: true
         tier: infrastructure
