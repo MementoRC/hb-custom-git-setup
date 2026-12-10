@@ -817,7 +817,7 @@ pin_aiomqtt_transport() {
 }
 
 # Seed tag ci-base is built from (seed mode) and must descend from (incremental).
-CI_BASE_SEED_TAG="${CI_BASE_SEED_TAG:-ci-base-seed-v5}"
+CI_BASE_SEED_TAG="${CI_BASE_SEED_TAG:-ci-base-seed-v6}"
 
 ###############################################################################
 # Incremental ci-base preconditions (read-only; remote-tracking refs only)
@@ -1179,7 +1179,7 @@ merge_development_incremental() {
 ###############################################################################
 # Build ci-base from SEED (--rebuild only)
 # -----------------------------------------
-# Starts ci-base from the ci-base-seed-v5 tag (a fixed, GPG-signed snapshot
+# Starts ci-base from the ci-base-seed-v6 tag (a fixed, GPG-signed snapshot
 # that embeds the pixi-ci-migration + conda-removal + pytest-asyncio foundation),
 # then merges origin/development on top.
 #

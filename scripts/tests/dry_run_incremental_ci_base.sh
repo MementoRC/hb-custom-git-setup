@@ -43,7 +43,7 @@ CUSTOM_GIT_PATH="$(cd "$SCRIPT_DIR/.." && pwd)"
 LOG_PATH="${LOG_PATH:-$CUSTOM_GIT_PATH/logs}"
 BRANCH_CONFIG="${BRANCH_CONFIG:-$CUSTOM_GIT_PATH/configs/branch-tracking.yaml}"
 DEVELOPMENT_BRANCH="${DEVELOPMENT_BRANCH:-development}"
-CI_BASE_SEED_TAG="${CI_BASE_SEED_TAG:-ci-base-seed-v5}"
+CI_BASE_SEED_TAG="${CI_BASE_SEED_TAG:-ci-base-seed-v6}"
 
 # shellcheck source=lib_dry_run.sh
 source "$SCRIPT_DIR/tests/lib_dry_run.sh" || { echo "ERROR: cannot source lib_dry_run.sh" >&2; exit 2; }
