@@ -2476,7 +2476,7 @@ classify_and_resolve_modular_conflicts() {
         ["format-only"]=0 ["ci-base-subset"]=0 ["modular-subset"]=0
         ["modular-owned"]=0 ["style-only-region"]=0 ["generated-file"]=0
         ["upstream-provenance"]=0 ["import-only-region"]=0
-        ["add-add-union"]=0
+        ["add-add-union"]=0 ["deleted-upstream"]=0
     )
     MCR_RESOLVED_BY=()
 
@@ -2512,6 +2512,9 @@ classify_and_resolve_modular_conflicts() {
                 elif conflict_is_pure_add_add "$file"; then
                     format_only+=("$file")
                     resolve_side+=("add_add_union")
+                elif ! git cat-file -e "$base_branch:$file" 2>/dev/null; then
+                    format_only+=("$file")
+                    resolve_side+=("deleted_upstream")
                 else
                     logical_conflicts+=("$file")
                 fi ;;
@@ -2568,6 +2571,10 @@ classify_and_resolve_modular_conflicts() {
             }
             log_detail "  add-add-union $f: kept both sides' pure additions, modular first (ruff: no new F821/F811)"
             name="add-add-union"
+        elif [ "${resolve_side[$i]}" = "deleted_upstream" ]; then
+            git rm --quiet -- "$f"
+            log_detail "  deleted-upstream $f: removed (path absent in $base_branch)"
+            name="deleted-upstream"
         else
             git checkout --theirs "$f" 2>/dev/null
             name="format-only"
@@ -2590,7 +2597,7 @@ sync_modular_branch() {
         ["format-only"]=0 ["ci-base-subset"]=0 ["modular-subset"]=0
         ["modular-owned"]=0 ["style-only-region"]=0 ["generated-file"]=0
         ["upstream-provenance"]=0 ["import-only-region"]=0
-        ["add-add-union"]=0
+        ["add-add-union"]=0 ["deleted-upstream"]=0
     )
     # Placeholder until a merge outcome is known; left as-is on every failure path.
     printf 'modular-merge classifier total=0 (no conflict resolution completed)\n' \
@@ -2657,6 +2664,7 @@ sync_modular_branch() {
                 MODULAR_CLASSIFIER_COUNTS["upstream-provenance"]=${MCR_COUNTS[upstream-provenance]}
                 MODULAR_CLASSIFIER_COUNTS["import-only-region"]=${MCR_COUNTS[import-only-region]}
                 MODULAR_CLASSIFIER_COUNTS["add-add-union"]=${MCR_COUNTS[add-add-union]}
+                MODULAR_CLASSIFIER_COUNTS["deleted-upstream"]=${MCR_COUNTS[deleted-upstream]}
                 record_modular_classifier_counts
             fi
         fi
