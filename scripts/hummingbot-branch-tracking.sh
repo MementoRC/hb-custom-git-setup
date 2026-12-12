@@ -2574,9 +2574,13 @@ classify_and_resolve_modular_conflicts() {
             log_detail "  add-add-union $f: kept both sides' pure additions, modular first (ruff: no new F821/F811)"
             name="add-add-union"
         elif [ "${resolve_side[$i]}" = "deleted_upstream" ]; then
+            wait_for_index_lock || true
             git rm --quiet -- "$f" || {
-                log_error "Failed to remove $f (deleted upstream)"
-                return 1
+                wait_for_index_lock || true
+                git rm --quiet -- "$f" || {
+                    log_error "Failed to remove $f (deleted upstream)"
+                    return 1
+                }
             }
             log_detail "  deleted-upstream $f: removed (path absent in $base_branch)"
             name="deleted-upstream"
@@ -2588,7 +2592,16 @@ classify_and_resolve_modular_conflicts() {
         MCR_COUNTS[$name]=$((cur + 1))
         MCR_RESOLVED_BY["$f"]="$name"
         # git rm already staged the deletion; git add on a removed path errors.
-        [ "$name" = "deleted-upstream" ] || git add "$f"
+        if [ "$name" != "deleted-upstream" ]; then
+            wait_for_index_lock || true
+            git add "$f" || {
+                wait_for_index_lock || true
+                git add "$f" || {
+                    log_error "Failed to stage resolved $f (git add failed, possibly index.lock)"
+                    return 1
+                }
+            }
+        fi
     done
     return 0
 }
@@ -2655,8 +2668,10 @@ sync_modular_branch() {
                     git merge --abort >& /dev/null
                     return 1
                 }
-                git commit --no-verify --no-edit >& /dev/null || {
-                    log_error "Failed to commit auto-resolved conflicts for $base_branch merge"
+                local commit_out
+                wait_for_index_lock || true
+                commit_out="$(git commit --no-verify --no-edit 2>&1)" || {
+                    log_error "Failed to commit auto-resolved conflicts for $base_branch merge: ${commit_out:-unknown git error}"
                     git merge --abort >& /dev/null
                     return 1
                 }
