@@ -2574,7 +2574,10 @@ classify_and_resolve_modular_conflicts() {
             log_detail "  add-add-union $f: kept both sides' pure additions, modular first (ruff: no new F821/F811)"
             name="add-add-union"
         elif [ "${resolve_side[$i]}" = "deleted_upstream" ]; then
-            git rm --quiet -- "$f"
+            git rm --quiet -- "$f" || {
+                log_error "Failed to remove $f (deleted upstream)"
+                return 1
+            }
             log_detail "  deleted-upstream $f: removed (path absent in $base_branch)"
             name="deleted-upstream"
         else
@@ -2584,7 +2587,8 @@ classify_and_resolve_modular_conflicts() {
         cur="${MCR_COUNTS[$name]}"
         MCR_COUNTS[$name]=$((cur + 1))
         MCR_RESOLVED_BY["$f"]="$name"
-        git add "$f"
+        # git rm already staged the deletion; git add on a removed path errors.
+        [ "$name" = "deleted-upstream" ] || git add "$f"
     done
     return 0
 }
