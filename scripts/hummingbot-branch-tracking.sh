@@ -2473,6 +2473,9 @@ record_modular_classifier_counts() {
 classify_and_resolve_modular_conflicts() {
     local base_branch="$1" modular_branch="$2"
     local logical_conflicts=() format_only=() resolve_side=() file f i
+    # pin to the merge's incoming commit so a concurrent fetch can't move the ref under us
+    local merge_tip
+    merge_tip=$(git rev-parse -q --verify MERGE_HEAD 2>/dev/null) || merge_tip="$base_branch"
 
     MCR_COUNTS=(
         ["format-only"]=0 ["ci-base-subset"]=0 ["modular-subset"]=0
@@ -2493,7 +2496,7 @@ classify_and_resolve_modular_conflicts() {
                 elif modular_owns_path "$file"; then
                     format_only+=("$file")
                     resolve_side+=("modular_owned")
-                elif ! git cat-file -e "$base_branch:$file" 2>/dev/null; then
+                elif ! git cat-file -e "${merge_tip}:$file" 2>/dev/null; then
                     # before content rules: modify/delete conflicts have no stage-3 blob, content classifiers would keep modular's copy (2026-12-12 injective_v2 half-delete)
                     format_only+=("$file")
                     resolve_side+=("deleted_upstream")
