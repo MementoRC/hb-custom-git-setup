@@ -2091,7 +2091,9 @@ conflict_regions_style_only() {
     b=$(mktemp --suffix=.py) || { rm -f "$a"; return 1; }
     raw=$(mktemp --suffix=.py) || { rm -f "$a" "$b"; return 1; }
 
-    # Same normalization as conflict_is_format_only; ruff check failures are
+    # Same normalization as conflict_is_format_only, except ruff format ignores
+    # magic trailing commas (a one-param-per-line signature equals its one-line
+    # form); only the comparison copies are normalized. ruff check failures are
     # ignored, ruff format failures mean "cannot prove it".
     #
     # Equality is proven on NORMALIZED copies, but the committed result is the
@@ -2104,8 +2106,8 @@ conflict_regions_style_only() {
        cp "$b" "$raw" &&
        { $ruff_cmd check --select I,UP006,UP007,UP035,UP045,F401 --fix-only --unsafe-fixes --quiet --no-cache --target-version py312 "$a" >/dev/null 2>&1 || true; } &&
        { $ruff_cmd check --select I,UP006,UP007,UP035,UP045,F401 --fix-only --unsafe-fixes --quiet --no-cache --target-version py312 "$b" >/dev/null 2>&1 || true; } &&
-       $ruff_cmd format --quiet "$a" >/dev/null 2>&1 &&
-       $ruff_cmd format --quiet "$b" >/dev/null 2>&1 &&
+       $ruff_cmd format --quiet --config 'format.skip-magic-trailing-comma = true' "$a" >/dev/null 2>&1 &&
+       $ruff_cmd format --quiet --config 'format.skip-magic-trailing-comma = true' "$b" >/dev/null 2>&1 &&
        cmp -s "$a" "$b" &&
        $ruff_cmd check --select F821,F811 --no-fix --quiet --no-cache --target-version py312 "$raw" >/dev/null 2>&1; then
         rc=0
