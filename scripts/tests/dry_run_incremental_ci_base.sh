@@ -252,6 +252,8 @@ else
             name="import-only-region"
         elif conflict_is_pure_add_add "$file"; then
             name="add-add-union"
+        elif ! git cat-file -e "$ci_sha:$file" 2>/dev/null; then
+            name="deleted-upstream"
         fi
         if [ -n "$name" ]; then
             classifier_count=$((classifier_count + 1))
