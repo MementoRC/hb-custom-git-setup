@@ -50,7 +50,7 @@ DRY_RUN_WORKTREES+=("$WT_SEED")
 for fn in branch_exists git_lock_retry git_operation log_merge_failure; do
     load_fn "$COMMON" "$fn"
 done
-for fn in is_logical_conflict_path build_ci_base_from_seed get_enabled_for_ci_branches \
+for fn in is_logical_conflict_path is_ci_base_owned_path build_ci_base_from_seed get_enabled_for_ci_branches \
           merge_for_ci_branches get_branch_parent mark_branch_not_landed branch_did_not_land \
           skip_if_parent_failed take_merge_stage branch_reverts_upstream_content \
           branch_content_present_in_head noop_guard_abort commit_if_changed \

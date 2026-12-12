@@ -2091,7 +2091,9 @@ conflict_regions_style_only() {
     b=$(mktemp --suffix=.py) || { rm -f "$a"; return 1; }
     raw=$(mktemp --suffix=.py) || { rm -f "$a" "$b"; return 1; }
 
-    # Same normalization as conflict_is_format_only; ruff check failures are
+    # Same normalization as conflict_is_format_only, except ruff format ignores
+    # magic trailing commas (a one-param-per-line signature equals its one-line
+    # form); only the comparison copies are normalized. ruff check failures are
     # ignored, ruff format failures mean "cannot prove it".
     #
     # Equality is proven on NORMALIZED copies, but the committed result is the
@@ -2104,8 +2106,8 @@ conflict_regions_style_only() {
        cp "$b" "$raw" &&
        { $ruff_cmd check --select I,UP006,UP007,UP035,UP045,F401 --fix-only --unsafe-fixes --quiet --no-cache --target-version py312 "$a" >/dev/null 2>&1 || true; } &&
        { $ruff_cmd check --select I,UP006,UP007,UP035,UP045,F401 --fix-only --unsafe-fixes --quiet --no-cache --target-version py312 "$b" >/dev/null 2>&1 || true; } &&
-       $ruff_cmd format --quiet "$a" >/dev/null 2>&1 &&
-       $ruff_cmd format --quiet "$b" >/dev/null 2>&1 &&
+       $ruff_cmd format --quiet --config 'format.skip-magic-trailing-comma = true' "$a" >/dev/null 2>&1 &&
+       $ruff_cmd format --quiet --config 'format.skip-magic-trailing-comma = true' "$b" >/dev/null 2>&1 &&
        cmp -s "$a" "$b" &&
        $ruff_cmd check --select F821,F811 --no-fix --quiet --no-cache --target-version py312 "$raw" >/dev/null 2>&1; then
         rc=0
@@ -2476,7 +2478,7 @@ classify_and_resolve_modular_conflicts() {
         ["format-only"]=0 ["ci-base-subset"]=0 ["modular-subset"]=0
         ["modular-owned"]=0 ["style-only-region"]=0 ["generated-file"]=0
         ["upstream-provenance"]=0 ["import-only-region"]=0
-        ["add-add-union"]=0
+        ["add-add-union"]=0 ["deleted-upstream"]=0
     )
     MCR_RESOLVED_BY=()
 
@@ -2512,6 +2514,9 @@ classify_and_resolve_modular_conflicts() {
                 elif conflict_is_pure_add_add "$file"; then
                     format_only+=("$file")
                     resolve_side+=("add_add_union")
+                elif ! git cat-file -e "$base_branch:$file" 2>/dev/null; then
+                    format_only+=("$file")
+                    resolve_side+=("deleted_upstream")
                 else
                     logical_conflicts+=("$file")
                 fi ;;
@@ -2568,6 +2573,17 @@ classify_and_resolve_modular_conflicts() {
             }
             log_detail "  add-add-union $f: kept both sides' pure additions, modular first (ruff: no new F821/F811)"
             name="add-add-union"
+        elif [ "${resolve_side[$i]}" = "deleted_upstream" ]; then
+            wait_for_index_lock || true
+            git rm --quiet -- "$f" || {
+                wait_for_index_lock || true
+                git rm --quiet -- "$f" || {
+                    log_error "Failed to remove $f (deleted upstream)"
+                    return 1
+                }
+            }
+            log_detail "  deleted-upstream $f: removed (path absent in $base_branch)"
+            name="deleted-upstream"
         else
             git checkout --theirs "$f" 2>/dev/null
             name="format-only"
@@ -2575,7 +2591,17 @@ classify_and_resolve_modular_conflicts() {
         cur="${MCR_COUNTS[$name]}"
         MCR_COUNTS[$name]=$((cur + 1))
         MCR_RESOLVED_BY["$f"]="$name"
-        git add "$f"
+        # git rm already staged the deletion; git add on a removed path errors.
+        if [ "$name" != "deleted-upstream" ]; then
+            wait_for_index_lock || true
+            git add "$f" || {
+                wait_for_index_lock || true
+                git add "$f" || {
+                    log_error "Failed to stage resolved $f (git add failed, possibly index.lock)"
+                    return 1
+                }
+            }
+        fi
     done
     return 0
 }
@@ -2590,7 +2616,7 @@ sync_modular_branch() {
         ["format-only"]=0 ["ci-base-subset"]=0 ["modular-subset"]=0
         ["modular-owned"]=0 ["style-only-region"]=0 ["generated-file"]=0
         ["upstream-provenance"]=0 ["import-only-region"]=0
-        ["add-add-union"]=0
+        ["add-add-union"]=0 ["deleted-upstream"]=0
     )
     # Placeholder until a merge outcome is known; left as-is on every failure path.
     printf 'modular-merge classifier total=0 (no conflict resolution completed)\n' \
@@ -2642,8 +2668,10 @@ sync_modular_branch() {
                     git merge --abort >& /dev/null
                     return 1
                 }
-                git commit --no-verify --no-edit >& /dev/null || {
-                    log_error "Failed to commit auto-resolved conflicts for $base_branch merge"
+                local commit_out
+                wait_for_index_lock || true
+                commit_out="$(git commit --no-verify --no-edit 2>&1)" || {
+                    log_error "Failed to commit auto-resolved conflicts for $base_branch merge: ${commit_out:-unknown git error}"
                     git merge --abort >& /dev/null
                     return 1
                 }
@@ -2657,6 +2685,7 @@ sync_modular_branch() {
                 MODULAR_CLASSIFIER_COUNTS["upstream-provenance"]=${MCR_COUNTS[upstream-provenance]}
                 MODULAR_CLASSIFIER_COUNTS["import-only-region"]=${MCR_COUNTS[import-only-region]}
                 MODULAR_CLASSIFIER_COUNTS["add-add-union"]=${MCR_COUNTS[add-add-union]}
+                MODULAR_CLASSIFIER_COUNTS["deleted-upstream"]=${MCR_COUNTS[deleted-upstream]}
                 record_modular_classifier_counts
             fi
         fi

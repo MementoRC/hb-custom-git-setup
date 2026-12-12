@@ -1036,3 +1036,10 @@ modular_owned_paths:
   - hummingbot/core/data_type/funding_info.py
   - hummingbot/core/data_type/cancellation_result.py
   - hummingbot/connector/derivative/position.py
+  # modular-owned composition-root wiring / re-export shims, 2026-12-11
+  - hummingbot/__init__.py
+  - hummingbot/logger/__init__.py
+  - hummingbot/logger/cli_handler.py
+  - hummingbot/logger/struct_logger.py
+  - hummingbot/core/data_type/common.py
+  - hummingbot/core/data_type/user_stream_tracker.py
