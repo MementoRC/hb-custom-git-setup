@@ -2493,6 +2493,10 @@ classify_and_resolve_modular_conflicts() {
                 elif modular_owns_path "$file"; then
                     format_only+=("$file")
                     resolve_side+=("modular_owned")
+                elif ! git cat-file -e "$base_branch:$file" 2>/dev/null; then
+                    # before content rules: modify/delete conflicts have no stage-3 blob, content classifiers would keep modular's copy (2026-12-12 injective_v2 half-delete)
+                    format_only+=("$file")
+                    resolve_side+=("deleted_upstream")
                 elif conflict_is_format_only "$file"; then
                     format_only+=("$file")
                     resolve_side+=("theirs")
@@ -2514,9 +2518,6 @@ classify_and_resolve_modular_conflicts() {
                 elif conflict_is_pure_add_add "$file"; then
                     format_only+=("$file")
                     resolve_side+=("add_add_union")
-                elif ! git cat-file -e "$base_branch:$file" 2>/dev/null; then
-                    format_only+=("$file")
-                    resolve_side+=("deleted_upstream")
                 else
                     logical_conflicts+=("$file")
                 fi ;;
