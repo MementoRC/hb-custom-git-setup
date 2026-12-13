@@ -238,6 +238,9 @@ else
             name="generated-file"
         elif modular_owns_path "$file"; then
             name="modular-owned"
+        elif ! git cat-file -e "$ci_sha:$file" 2>/dev/null; then
+            # before content rules: modify/delete conflicts have no stage-3 blob, content classifiers would keep modular's copy (2026-12-12 injective_v2 half-delete)
+            name="deleted-upstream"
         elif conflict_is_format_only "$file"; then
             name="format-only"
         elif conflict_ci_base_is_subset "$file"; then
@@ -252,8 +255,6 @@ else
             name="import-only-region"
         elif conflict_is_pure_add_add "$file"; then
             name="add-add-union"
-        elif ! git cat-file -e "$ci_sha:$file" 2>/dev/null; then
-            name="deleted-upstream"
         fi
         if [ -n "$name" ]; then
             classifier_count=$((classifier_count + 1))
