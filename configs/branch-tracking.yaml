@@ -330,6 +330,13 @@ target_branches:
         permanent: false
         disable_when_in_development: false
 
+      - name: _for_ci/precommit-exclude-setup-py-v2
+        enabled: true
+        tier: infrastructure
+        description: "Re-applies e245bcfd (setup.py excluded from ruff/ruff-format pre-commit hooks). The original _for_ci/precommit-exclude-setup-py content was dropped by a later ci-base merge of .pre-commit-config.yaml, and e245bcfd is already an ancestor of ci-base, so it can't be re-merged. Fixes the red Quality gates on #68/#69. Based on ci-base-seed-v6 because the ruff block is seed content."
+        permanent: false
+        disable_when_in_development: false
+
       - name: _for_ci/expand-ruff-coverage
         enabled: false  # disabled 2026-09-05: carries stale ci-base snapshot (19-26 automerges); payload to be re-derived onto development
         tier: infrastructure
