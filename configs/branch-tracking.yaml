@@ -989,6 +989,22 @@ target_branches:
         permanent: false
         disable_when_in_development: true
 
+      - name: _for_ci/network-mock-timeout
+        enabled: true
+        base: development
+        tier: infrastructure
+        description: "Overlay copy of the ci-base fix: NetworkMockingAssistant run_until_all_*_delivered default timeout 1s -> 5s. Overlay is cut from development and otherwise lacks it; the 1s default made the overlay gate revert _for_overlay/test-remote-iface-messages nightly (gate_io user-stream test, ~1.4s loop stall)."
+        permanent: false
+        disable_when_in_development: true
+
+      - name: _for_ci/xrpl-proactive-ping-test-timing
+        enabled: true
+        base: development
+        tier: infrastructure
+        description: "Overlay copy of the ci-base xrpl proactive-ping test timing fix (test_xrpl_utils.py); overlay lacks it."
+        permanent: false
+        disable_when_in_development: true
+
 # Sub-packages whose gitlink should auto-advance to a branch tip on every --rebuild.
 # Anything NOT listed here keeps its static pin (recorded by _for_bleed/modular-wiring).
 # Only add a sub-package here if its named branch is always rebuild-safe.
