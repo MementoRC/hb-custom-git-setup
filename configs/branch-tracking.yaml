@@ -838,7 +838,8 @@ target_branches:
   overlay:
     # Pure-Python integration tier (design v2, 2026-09-27). Cut FRESH from
     # origin/development every cycle: no seed, no py312 transform, no format
-    # sweep. Carries only _for_overlay/* delta branches. gate_mode: report
+    # sweep. Carries _for_overlay/* delta branches plus the few listed _for_ci/*
+    # copies the overlay needs (it lacks the _for_ci tier). gate_mode: report
     # means the pytest gate logs failures but never blocks or pushes.
     base_branch: development
     gate_mode: report
@@ -986,6 +987,24 @@ target_branches:
         base: development
         tier: infrastructure
         description: "test-only importorskip guards for decibel/aptos_sdk/v4_proto; overlay is cut from development and lacks the _for_ci tier (10 collection errors 2026-11-12)"
+        permanent: false
+        disable_when_in_development: true
+
+      - name: _for_ci/network-mock-timeout
+        enabled: true
+        base: development
+        parent: _for_overlay/guard-lighter-import
+        tier: infrastructure
+        description: "Overlay copy of the ci-base fix: NetworkMockingAssistant run_until_all_*_delivered default timeout 1s -> 5s. Overlay is cut from development and otherwise lacks it; the 1s default made the overlay gate revert _for_overlay/test-remote-iface-messages nightly (gate_io user-stream test, ~1.4s loop stall)."
+        permanent: false
+        disable_when_in_development: true
+
+      - name: _for_ci/xrpl-proactive-ping-test-timing
+        enabled: true
+        base: development
+        parent: _for_overlay/guard-lighter-import
+        tier: infrastructure
+        description: "Overlay copy of the ci-base xrpl proactive-ping test timing fix (test_xrpl_utils.py); overlay lacks it."
         permanent: false
         disable_when_in_development: true
 
