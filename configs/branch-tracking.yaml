@@ -838,7 +838,8 @@ target_branches:
   overlay:
     # Pure-Python integration tier (design v2, 2026-09-27). Cut FRESH from
     # origin/development every cycle: no seed, no py312 transform, no format
-    # sweep. Carries only _for_overlay/* delta branches. gate_mode: report
+    # sweep. Carries _for_overlay/* delta branches plus the few listed _for_ci/*
+    # copies the overlay needs (it lacks the _for_ci tier). gate_mode: report
     # means the pytest gate logs failures but never blocks or pushes.
     base_branch: development
     gate_mode: report

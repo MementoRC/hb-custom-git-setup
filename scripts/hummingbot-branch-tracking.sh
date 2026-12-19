@@ -2772,8 +2772,8 @@ sync_accelerated_branch() {
 # Overlay Branch Sync
 # -------------------
 # PURE-PYTHON tier cut FRESH from origin/<base> every cycle — no frozen seed,
-# no py312 transform, no repo-wide format sweep. It carries only its
-# _for_overlay/* delta branches, merged by the generic sync_branch() loop in
+# no py312 transform, no repo-wide format sweep. It carries its
+# _for_overlay/* delta branches (plus a few listed _for_ci/* copies), merged by the generic sync_branch() loop in
 # main() (see the "Build the overlay tier" block there). Unlike accelerated it
 # is NOT compiled and NOT pushed: its gate is report-only.
 ###############################################################################
@@ -5703,7 +5703,8 @@ main() {
   # ----------------------------------------------------------------------------
   # Build the overlay tier: a PURE-PYTHON tier cut FRESH from origin/development
   # every cycle. No frozen seed, no py312 transform, no repo-wide format sweep —
-  # it carries ONLY its _for_overlay/* delta branches on top of the upstream tip.
+  # it carries its _for_overlay/* delta branches (plus the listed _for_ci/* copies)
+  # on top of the upstream tip.
   # Modeled on the accelerated block above, with four deliberate differences:
   #   1. the re-cut is UNCONDITIONAL on every run (tracking the upstream tip IS
   #      the tier's purpose, so there is no merge-base staleness test to skip it);
