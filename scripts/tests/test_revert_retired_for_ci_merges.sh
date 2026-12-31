@@ -149,6 +149,81 @@ else
     fail "(f) rc=$rc out=[$out]"
 fi
 
+# ---------- (g) revert conflict, path in origin/development -> restored to dev content
+new_repo
+g checkout -q -b devtmp "$CI_BASE_SEED_TAG"
+commit_file x.txt "dev content" "dev x.txt"
+git update-ref refs/remotes/origin/development HEAD
+g checkout -q ci-base
+g branch -q -D devtmp
+commit_file x.txt "edited after merge" "later edit of x.txt"
+write_cfg _for_ci/X:false _for_ci/Y:true
+before="$(git rev-parse HEAD)"
+out="$(revert_retired_for_ci_merges 2>&1)"; rc=$?
+trailer="$(git log -1 --format='%(trailers:key=Reverts-For-Ci,valueonly)' | tr -d '[:space:]')"
+if [ "$rc" -eq 0 ] && [ "$(cat x.txt)" = "dev content" ] && [ "$trailer" = "_for_ci/X" ] \
+    && [ "$(git rev-list --count "$before..HEAD")" -eq 1 ] && [ -z "$(git status --porcelain)" ] \
+    && echo "$out" | grep -q 'restored to origin/development: x.txt'; then
+    pass "(g) conflict + path in development -> restored to dev content, trailer commit"
+else
+    fail "(g) rc=$rc trailer=$trailer out=[$out]"
+fi
+if [ "$(owned)" = "y.txt " ]; then pass "(g) compute_for_ci_owned no longer lists X"; else fail "(g) owned=[$(owned)]"; fi
+
+# ---------- (g2) revert conflict, path absent in origin/development -> abort
+new_repo
+git update-ref refs/remotes/origin/development "$CI_BASE_SEED_TAG^{commit}"
+commit_file x.txt "edited after merge" "later edit of x.txt"
+write_cfg _for_ci/X:false _for_ci/Y:true
+before="$(git rev-parse HEAD)"
+out="$(revert_retired_for_ci_merges 2>&1)"; rc=$?
+if [ "$rc" -eq 1 ] && [ "$(git rev-parse HEAD)" = "$before" ] && [ -z "$(git status --porcelain)" ] \
+    && [ "$(cat x.txt)" = "edited after merge" ]; then
+    pass "(g2) conflict + path absent in development -> 1, HEAD unchanged"
+else
+    fail "(g2) rc=$rc out=[$out]"
+fi
+
+# ---------- (g3) two X merges, the later one conflicts (path in dev), earlier is clean
+new_repo
+merge_branch x3 z.txt "Auto-merge _for_ci/X into ci-base"
+g checkout -q -b devtmp "$CI_BASE_SEED_TAG"
+commit_file z.txt "dev z" "dev z.txt"
+git update-ref refs/remotes/origin/development HEAD
+g checkout -q ci-base
+g branch -q -D devtmp
+commit_file z.txt "edited z" "later edit of z.txt"
+write_cfg _for_ci/X:false _for_ci/Y:true
+before="$(git rev-parse HEAD)"
+out="$(revert_retired_for_ci_merges 2>&1)"; rc=$?
+trailer="$(git log -1 --format='%(trailers:key=Reverts-For-Ci,valueonly)' | tr -d '[:space:]')"
+gd="$(git rev-parse --git-dir)"
+if [ "$rc" -eq 0 ] && [ "$(cat z.txt)" = "dev z" ] && [ ! -e x.txt ] && [ "$trailer" = "_for_ci/X" ] \
+    && [ "$(git rev-list --count "$before..HEAD")" -eq 1 ] && [ -z "$(git status --porcelain)" ] \
+    && [ ! -e "$gd/sequencer" ] && [ ! -e "$gd/REVERT_HEAD" ]; then
+    pass "(g3) conflict then further revert -> one trailer commit, dev content, no sequencer"
+else
+    fail "(g3) rc=$rc trailer=$trailer out=[$out]"
+fi
+
+# ---------- (g4) enabled already-merged Y also edits the conflicted path -> abort
+new_repo
+merge_branch y2 x.txt "Auto-merge _for_ci/Y into ci-base"
+g checkout -q -b devtmp "$CI_BASE_SEED_TAG"
+commit_file x.txt "dev content" "dev x.txt"
+git update-ref refs/remotes/origin/development HEAD
+g checkout -q ci-base
+g branch -q -D devtmp
+write_cfg _for_ci/X:false _for_ci/Y:true
+before="$(git rev-parse HEAD)"
+out="$(revert_retired_for_ci_merges 2>&1)"; rc=$?
+if [ "$rc" -eq 1 ] && [ "$(git rev-parse HEAD)" = "$before" ] && [ -z "$(git status --porcelain)" ] \
+    && echo "$out" | grep -q '_for_ci/Y'; then
+    pass "(g4) enabled merged branch edits path -> 1, HEAD unchanged, names blocker"
+else
+    fail "(g4) rc=$rc out=[$out]"
+fi
+
 # ---------- (h) missing config file -> fail closed
 new_repo
 before="$(git rev-parse HEAD)"
@@ -168,14 +243,14 @@ else
     fail "(i) rc=$rc out=[$out]"
 fi
 
-# ---------- (g) enabled-list helper: enabled / disabled / missing key
+# ---------- (j) enabled-list helper: enabled / disabled / missing key
 write_cfg _for_ci/A:true _for_ci/B:false _for_ci/C:missing _for_ci/D:true
 got="$(get_enabled_for_ci_branches | tr '\n' ' ')"
 want="$(yq -r '.target_branches["ci-base"].tracked_branches // [] | .[] | select(.enabled == true) | .name' "$BRANCH_CONFIG" | tr '\n' ' ')"
 if [ "$got" = "$want" ] && [ "$got" = "_for_ci/A _for_ci/D " ]; then
-    pass "(g) enabled list matches original expression (missing key = not enabled)"
+    pass "(j) enabled list matches original expression (missing key = not enabled)"
 else
-    fail "(g) got=[$got] want=[$want]"
+    fail "(j) got=[$got] want=[$want]"
 fi
 
 [ "$fails" -eq 0 ]
