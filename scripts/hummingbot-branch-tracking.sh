@@ -1017,18 +1017,40 @@ revert_retired_for_ci_merges() {
                 # Fall back to development content for each conflicted path; any
                 # path absent from development is unresolvable -> abort.
                 local dev_ref="origin/${DEVELOPMENT_BRANCH:-development}" cpath resolved=1
-                local -a cpaths=()
-                mapfile -t cpaths < <(git diff --name-only --diff-filter=U)
+                local ename esha blocker=""
+                local -a cpaths=() eshas=()
+                while IFS= read -r -d '' cpath; do
+                    cpaths+=("$cpath")
+                done < <(git diff --name-only --diff-filter=U -z)
                 [ "${#cpaths[@]}" -gt 0 ] || resolved=0
                 for cpath in "${cpaths[@]}"; do
+                    # Guard: an ENABLED, already-merged _for_ci branch that edits this
+                    # path would silently lose its edits (merge_for_ci_branches will
+                    # not re-apply an ancestor merge) -> do not restore.
+                    for ename in "${!enabled[@]}"; do
+                        read -r -a eshas <<< "${active[$ename]:-}"
+                        for esha in "${eshas[@]}"; do
+                            if ! git diff --quiet "${esha}^1" "$esha" -- ":(literal)$cpath"; then
+                                blocker="$ename ($cpath)"
+                                break 3
+                            fi
+                        done
+                    done
                     if ! git cat-file -e "$dev_ref:$cpath" 2>/dev/null \
-                        || ! git checkout -q "$dev_ref" -- "$cpath" >/dev/null 2>&1; then
+                        || ! git checkout -q "$dev_ref" -- ":(literal)$cpath" >/dev/null 2>&1; then
                         resolved=0
                         break
                     fi
                 done
+                if [ -n "$blocker" ]; then
+                    resolved=0
+                    log_error "Cannot restore conflicted path to $dev_ref: enabled branch $blocker also edits it"
+                fi
                 if [ "$resolved" -eq 1 ] && [ -z "$(git diff --name-only --diff-filter=U)" ]; then
                     log_warning "Revert of retired $name merge ${shas[$i]:0:12} conflicted; restored to $dev_ref: ${cpaths[*]}"
+                    # Drop REVERT_HEAD/sequencer state but keep the staged resolution,
+                    # so the next revert in this loop can start.
+                    git revert --quit >/dev/null 2>&1
                     continue
                 fi
                 conflicts="$(git diff --name-only --diff-filter=U | tr '\n' ' ')"

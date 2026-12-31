@@ -184,6 +184,46 @@ else
     fail "(g2) rc=$rc out=[$out]"
 fi
 
+# ---------- (g3) two X merges, the later one conflicts (path in dev), earlier is clean
+new_repo
+merge_branch x3 z.txt "Auto-merge _for_ci/X into ci-base"
+g checkout -q -b devtmp "$CI_BASE_SEED_TAG"
+commit_file z.txt "dev z" "dev z.txt"
+git update-ref refs/remotes/origin/development HEAD
+g checkout -q ci-base
+g branch -q -D devtmp
+commit_file z.txt "edited z" "later edit of z.txt"
+write_cfg _for_ci/X:false _for_ci/Y:true
+before="$(git rev-parse HEAD)"
+out="$(revert_retired_for_ci_merges 2>&1)"; rc=$?
+trailer="$(git log -1 --format='%(trailers:key=Reverts-For-Ci,valueonly)' | tr -d '[:space:]')"
+gd="$(git rev-parse --git-dir)"
+if [ "$rc" -eq 0 ] && [ "$(cat z.txt)" = "dev z" ] && [ ! -e x.txt ] && [ "$trailer" = "_for_ci/X" ] \
+    && [ "$(git rev-list --count "$before..HEAD")" -eq 1 ] && [ -z "$(git status --porcelain)" ] \
+    && [ ! -e "$gd/sequencer" ] && [ ! -e "$gd/REVERT_HEAD" ]; then
+    pass "(g3) conflict then further revert -> one trailer commit, dev content, no sequencer"
+else
+    fail "(g3) rc=$rc trailer=$trailer out=[$out]"
+fi
+
+# ---------- (g4) enabled already-merged Y also edits the conflicted path -> abort
+new_repo
+merge_branch y2 x.txt "Auto-merge _for_ci/Y into ci-base"
+g checkout -q -b devtmp "$CI_BASE_SEED_TAG"
+commit_file x.txt "dev content" "dev x.txt"
+git update-ref refs/remotes/origin/development HEAD
+g checkout -q ci-base
+g branch -q -D devtmp
+write_cfg _for_ci/X:false _for_ci/Y:true
+before="$(git rev-parse HEAD)"
+out="$(revert_retired_for_ci_merges 2>&1)"; rc=$?
+if [ "$rc" -eq 1 ] && [ "$(git rev-parse HEAD)" = "$before" ] && [ -z "$(git status --porcelain)" ] \
+    && echo "$out" | grep -q '_for_ci/Y'; then
+    pass "(g4) enabled merged branch edits path -> 1, HEAD unchanged, names blocker"
+else
+    fail "(g4) rc=$rc out=[$out]"
+fi
+
 # ---------- (h) missing config file -> fail closed
 new_repo
 before="$(git rev-parse HEAD)"
