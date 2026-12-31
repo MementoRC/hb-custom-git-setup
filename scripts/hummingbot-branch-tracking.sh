@@ -947,7 +947,9 @@ compute_for_ci_owned() {
 # that is active but no longer enabled in branch-tracking.yaml (disabled or
 # removed). One commit per retired name, subject "Revert retired <name> from
 # ci-base" + trailer "Reverts-For-Ci: <name>". Commit signing follows git config.
-# On a revert conflict: resets to the pre-call HEAD, logs, returns 1.
+# On a revert conflict: conflicted paths are restored to origin/development
+# content (warning logged); if any path is absent there, resets to the
+# pre-call HEAD, logs, returns 1.
 ###############################################################################
 revert_retired_for_ci_merges() {
     local start_sha
@@ -1012,6 +1014,23 @@ revert_retired_for_ci_merges() {
         read -r -a shas <<< "${active[$name]}"
         for ((i = ${#shas[@]} - 1; i >= 0; i--)); do
             if ! git revert -m 1 --no-commit "${shas[$i]}" >/dev/null 2>&1; then
+                # Fall back to development content for each conflicted path; any
+                # path absent from development is unresolvable -> abort.
+                local dev_ref="origin/${DEVELOPMENT_BRANCH:-development}" cpath resolved=1
+                local -a cpaths=()
+                mapfile -t cpaths < <(git diff --name-only --diff-filter=U)
+                [ "${#cpaths[@]}" -gt 0 ] || resolved=0
+                for cpath in "${cpaths[@]}"; do
+                    if ! git cat-file -e "$dev_ref:$cpath" 2>/dev/null \
+                        || ! git checkout -q "$dev_ref" -- "$cpath" >/dev/null 2>&1; then
+                        resolved=0
+                        break
+                    fi
+                done
+                if [ "$resolved" -eq 1 ] && [ -z "$(git diff --name-only --diff-filter=U)" ]; then
+                    log_warning "Revert of retired $name merge ${shas[$i]:0:12} conflicted; restored to $dev_ref: ${cpaths[*]}"
+                    continue
+                fi
                 conflicts="$(git diff --name-only --diff-filter=U | tr '\n' ' ')"
                 git revert --abort >/dev/null 2>&1
                 git reset -q --hard "$start_sha"
