@@ -197,7 +197,7 @@ target_branches:
       - name: _for_ci/fix-pd-timestamp-utc-v2
         enabled: true
         tier: infrastructure
-        description: "Re-derived 2027-01-01 onto development e48c1d4e (clean cherry-pick of d61d2f6677, was _for_ci/fix-pd-timestamp-utc-rederived) after upstream 35b73965f1 conflicted on test_hyperliquid_perpetual_derivative.py. Replaces deprecated pd.Timestamp.utcfromtimestamp(X) with pd.Timestamp.fromtimestamp(X, tz=timezone.utc) (derive/gate_io/hyperliquid/okx perpetual tests) and pd.Timestamp.utcnow() with pd.Timestamp.now(tz=timezone.utc) (markets_recorder, db_migration/migrator, mock_api_order_book_data_source), 7 files. Both helpers are removed in pandas 3.x. Class T (upstream-lag)."
+        description: "Re-derived 2027-01-01 onto development e48c1d4e (clean cherry-pick of d61d2f6677, was _for_ci/fix-pd-timestamp-utc-rederived) after upstream 35b73965f1 conflicted on test_hyperliquid_perpetual_derivative.py. Replaces deprecated pd.Timestamp.utcfromtimestamp(X) with pd.Timestamp.fromtimestamp(X, tz=timezone.utc) (derive/gate_io/hyperliquid/okx perpetual tests) and pd.Timestamp.utcnow() with pd.Timestamp.now(tz=timezone.utc) (markets_recorder, db_migration/migrator, mock_api_order_book_data_source), 7 files. Both helpers are deprecated in pandas 3.0. Class T (upstream-lag)."
         permanent: false
         disable_when_in_development: true
 
